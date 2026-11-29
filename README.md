@@ -23,9 +23,9 @@ FastAPI · LangChain · PGVector 기반 엔터프라이즈 RAG API.
 
 ## 실행 방법
 
-```bash
-cd rag-enterprise-api
+모든 명령은 **저장소 루트**에서 실행합니다. (`data/` 경로가 루트 기준)
 
+```bash
 # 1. 의존성 설치 (pyproject.toml + uv.lock 기준)
 uv sync
 
@@ -37,8 +37,12 @@ docker run -d --name rag-pgvector \
   -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=rag_db \
   -p 5432:5432 pgvector/pgvector:pg17
 
-# 4. 서버 실행
-uv run uvicorn src.main:app --reload
+# 4. pgvector 확장 활성화 (최초 1회)
+docker exec -it rag-pgvector psql -U postgres -d rag_db \
+  -c "CREATE EXTENSION IF NOT EXISTS vector;"
+
+# 5. 서버 실행 (src를 import 기준 경로로 지정)
+uv run uvicorn main:app --app-dir src --reload
 ```
 
 Swagger UI: http://localhost:8000/docs
@@ -46,13 +50,16 @@ Swagger UI: http://localhost:8000/docs
 ## 프로젝트 구조
 
 ```
-rag-enterprise-api/
-├── shared/core/          # 공통 인프라 (설정, 로거, 팩토리, 응답 스키마, 예외 처리)
-├── src/main.py           # FastAPI 엔트리포인트 (lifespan)
-├── data/                 # 샘플 규정 문서, korean_products.json (상품 1,000건)
+.
+├── pyproject.toml / uv.lock / .env.example
+├── data/                 # korean_products.json(상품 1,000건), 규정 샘플 문서(lifespan에서 생성)
 ├── docs/images/          # README 캡처 이미지
-├── pyproject.toml
-└── uv.lock
+└── src/
+    ├── main.py           # FastAPI 엔트리포인트 (lifespan, 예외 핸들러, 라우터 등록)
+    ├── shared/core/      # 공통 인프라 (설정, 로거, 팩토리, 응답 스키마, 예외 처리)
+    ├── chatbot/          # 사내 규정 챗봇
+    ├── recommend/        # 하이브리드 상품 추천
+    └── evaluation/       # RAGAS 평가 및 회귀 검증
 ```
 
 ---
@@ -67,11 +74,11 @@ rag-enterprise-api/
 
 ### lifespan 초기화 로그
 
-![lifespan log](rag-enterprise-api/docs/images/01_lifespan_log.png)
+![lifespan log](docs/images/01_lifespan_log.png)
 
 ### 422 검증 실패 → APIResponse.fail
 
-![422 response](rag-enterprise-api/docs/images/01_validation_422.png)
+![422 response](docs/images/01_validation_422.png)
 
 ---
 
@@ -87,16 +94,16 @@ rag-enterprise-api/
 
 ### 청킹 프리뷰
 
-![chunk preview](rag-enterprise-api/docs/images/02_chunks_preview.png)
+![chunk preview](docs/images/02_chunks_preview.png)
 
 ### 증분 인덱싱 (1차 적재 / 2차 호출 시 스킵)
 
-![index 1st](rag-enterprise-api/docs/images/02_index_first.png)
-![index 2nd](rag-enterprise-api/docs/images/02_index_second_skipped.png)
+![index 1st](docs/images/02_index_first.png)
+![index 2nd](docs/images/02_index_second_skipped.png)
 
 ### 출처 표기 질의응답
 
-![ask](rag-enterprise-api/docs/images/02_ask.png)
+![ask](docs/images/02_ask.png)
 
 ---
 
@@ -112,16 +119,16 @@ rag-enterprise-api/
 
 ### 카탈로그 동기화 (1차 1,000건 적재 / 2차 1,000건 스킵)
 
-![sync 1st](rag-enterprise-api/docs/images/03_sync_first.png)
-![sync 2nd](rag-enterprise-api/docs/images/03_sync_second_skipped.png)
+![sync 1st](docs/images/03_sync_first.png)
+![sync 2nd](docs/images/03_sync_second_skipped.png)
 
 ### 모델코드 하이브리드 검색 (1위 랭크)
 
-![hybrid](rag-enterprise-api/docs/images/03_hybrid_search.png)
+![hybrid](docs/images/03_hybrid_search.png)
 
 ### 개인화 추천
 
-![personalized](rag-enterprise-api/docs/images/03_personalized.png)
+![personalized](docs/images/03_personalized.png)
 
 ---
 
@@ -137,12 +144,12 @@ rag-enterprise-api/
 
 ### Golden QA 조회
 
-![dataset](rag-enterprise-api/docs/images/04_dataset.png)
+![dataset](docs/images/04_dataset.png)
 
 ### vector_only 실행 → RETRIEVAL_FAILURE 진단
 
-![run vector_only](rag-enterprise-api/docs/images/04_run_vector_only.png)
+![run vector_only](docs/images/04_run_vector_only.png)
 
 ### 회귀 검증 (regression_passed: true)
 
-![regression](rag-enterprise-api/docs/images/04_regression.png)
+![regression](docs/images/04_regression.png)
