@@ -1,4 +1,6 @@
 from v1.chatbot.router import router as chatbot_router
+from v1.recommend.router import router as recommend_router
+from v1.evaluations.router import router as evaluation_router
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
@@ -6,6 +8,7 @@ from shared.core.config import settings
 from shared.core.exception_handlers import register_exception_handlers
 from shared.core.logger import get_logger
 from shared.core.vector_store import get_vector_store
+
 
 
 logger = get_logger("app.main")
@@ -43,3 +46,5 @@ app = FastAPI(
 
 register_exception_handlers(app)
 app.include_router(chatbot_router)
+app.include_router(recommend_router)
+app.include_router(evaluation_router)
