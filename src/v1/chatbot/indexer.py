@@ -19,7 +19,9 @@ def _fetch_existing_hashes(doc_id: str) -> set[str]:
                 cur.execute(query, (settings.CHATBOT_COLLECTION, doc_id))
                 existing = {row[0] for row in cur.fetchall() if row[0]}
     except Exception as exc:
-        logger.warning("기존 해시 조회 스킵: %s", exc)
+        # logger.debug 대신 .warning으로 대체
+        # 함수 이름 오타날 때 로그에 보임
+        logger.warning("기존 해시 조회 스킵: %s", exc) 
     return existing
 
 def index_policy_document(
