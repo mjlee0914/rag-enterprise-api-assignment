@@ -1,3 +1,4 @@
+import math
 import sys
 import types
 # [호환성 패치] langchain-community 1.x에서 제거된 vertexai 모듈을 ragas가 참조할 때 발생하는 에러 방지
@@ -18,8 +19,18 @@ from ragas.metrics import (
 )
 from shared.core.vector_store import get_embeddings, get_llm
 
+def _safe_score(val) -> float:
+    if val is None:
+        return 0.0
+    
+    val = float(val)
+    if math.isnan(val):
+        return 0.0
+    
+    return round(val, 4)
+
 def run_ragas_metrics(collected_samples: list[dict]) -> list[dict]:
-    """RAGAS 4대 핵심 지표를 측정하여 샘플별 점수를 반환합니다."""
+    """RAGAS 4대 핵심 지표를 측정하여 샘플별 점수를 반환"""
     ragas_dataset = Dataset.from_dict({
         "question": [s["question"] for s in collected_samples],
         "contexts": [s["contexts"] for s in collected_samples],
@@ -52,10 +63,11 @@ def run_ragas_metrics(collected_samples: list[dict]) -> list[dict]:
         row = scores_df.iloc[idx]
         enriched_results.append({
             **sample,
-            "context_precision": round(float(row.get("context_precision", 0.0) or 0.0), 4),
-            "context_recall": round(float(row.get("context_recall", 0.0) or 0.0), 4),
-            "faithfulness": round(float(row.get("faithfulness", 0.0) or 0.0), 4),
-            "answer_relevancy": round(float(row.get("answer_relevancy", 0.0) or 0.0), 4),
+            #"context_precision": round(float(row.get("context_precision", 0.0) or 0.0), 4),
+            "context_precision": _safe_score(row.get("context_precision")),
+            "context_recall": _safe_score(row.get("context_recall")),
+            "faithfulness": _safe_score(row.get("faithfulness")),
+            "answer_relevancy": _safe_score(row.get("answer_relevancy")),
         })
 
     return enriched_results
