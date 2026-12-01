@@ -81,8 +81,6 @@ Swagger UI: http://localhost:8000/docs
 - `get_llm()` / `get_embeddings()` / `get_vector_store()` / `get_raw_db_connection()`이 벤더 클래스가 아닌 추상 타입(`BaseChatModel`, `Embeddings`, `VectorStore`, `Protocol`)을 반환 → 환경변수만 바꿔 구현체 교체 가능
 - `APIResponse[T]` 제네릭 표준 응답 + 3단계 전역 예외 처리 (비즈니스 예외 / 422 검증 실패 / 500 시스템 오류)
 
-> TODO: 설계하면서 고민한 점을 직접 정리 (예: 왜 추상 타입으로 반환했는지, 422 에러를 필드별로 매핑한 이유)
-
 ### lifespan 초기화 로그
 
 ![lifespan log](docs/images/01_lifespan_log.png)
@@ -100,8 +98,6 @@ Swagger UI: http://localhost:8000/docs
 | POST   | `/v1/chatbot/chunks/preview`  | 청크 크기(small/large)별 분할 결과 비교                |
 | POST   | `/v1/chatbot/documents/index` | SHA-256 해시 기반 증분 인덱싱 (신규·변경 청크만 적재)  |
 | POST   | `/v1/chatbot/ask`             | 부서 Pre-filter + 실제 인용한 출처만 반환하는 질의응답 |
-
-> TODO: 청크 크기 비교 결과와 선택 이유
 
 ### 청킹 프리뷰
 
@@ -125,8 +121,6 @@ Swagger UI: http://localhost:8000/docs
 | POST   | `/v1/recommend/catalog/sync`  | 상품 1,000건을 100건 배치로 증분 적재 (중복 ID 스킵) |
 | POST   | `/v1/recommend/search/hybrid` | BM25 + PGVector 코사인 결과를 가중치 RRF로 결합      |
 | POST   | `/v1/recommend/personalized`  | 활동 로그 기반 Query Rewrite + 2단계 Re-ranking      |
-
-> TODO: 모델코드(예: `16ZD90SP-KR0193`) 토크나이저를 어떻게 설계했는지
 
 ### 카탈로그 동기화 (1차 1,000건 적재 / 2차 1,000건 스킵)
 
@@ -175,7 +169,7 @@ Swagger UI: http://localhost:8000/docs
 **개선 원인 분석**
 
 - **precision과 recall 상승**: 같은 라인업에 파생 모델이 수십 개씩 있어서(예: `SM-X920N` 39개, `SDSSDE81-2T00` 39개), 벡터 검색만으로는 비슷한 파생 모델이 섞여 들어옵니다. vector_only에서는 9문항 중 8문항이 `RETRIEVAL_FAILURE`로 진단됐습니다. 하이브리드 검색은 BM25 모델코드 매칭, 카테고리·예산 Pre-filter, Re-ranking으로 정답 모델을 상위에 올립니다.
-- **answer_relevancy 상승**: 두 모드가 같은 답변 프롬프트를 쓰므로 생성 단계의 조건은 같습니다. 검색 문맥의 품질이 좋아진 것이 답변이 질문에 맞는 정도에 반영됐습니다(4회 모두 +0.06 이상).
+- **answer_relevancy 상승**: 두 모드가 같은 답변 프롬프트를 쓰므로 생성 단계의 조건은 같습니다. answer_relevancy는 문맥을 직접 보지 않고 질문과 답변만으로 채점합니다. 다만 검색이 실패하면 답변이 회피형(RAGAS가 0점 처리)이 되거나 다른 모델을 설명하게 되므로, 검색 품질의 영향을 간접적으로 받은 것으로 보입니다(4회 모두 +0.06 이상). 문항별 답변을 열어 이 경로를 확인하지는 않았습니다.
 - **faithfulness는 개선 폭이 작음**: vector_only도 "문맥만 참고하라"는 같은 프롬프트를 쓰기 때문에, 엉뚱한 상품이 검색되더라도 그 문맥 안에서는 충실하게 답합니다. 그래서 faithfulness는 두 모드 모두 0.8~0.9로 비슷합니다. 더 올리려면 검색이 아니라 답변 프롬프트와 출력 스키마 제약을 강화해야 합니다.
 
 **context_recall과 answer_relevancy가 1에 못 미치는 이유**
